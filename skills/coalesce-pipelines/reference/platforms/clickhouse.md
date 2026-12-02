@@ -65,6 +65,7 @@ ClickHouse types carry table options the Snowflake types do not:
 | `partitionBy` | none | the partition expression |
 
 - V1: set them in `operation.config` along with the type's other defaults.
+- The built-in V2 types (`sqlStage`, `sqlView`) list these under a `config` block and declare no `annotations:`. That is how `coa init` writes them, unlike other V2 types; leave the type file as it is.
 - V2 on a built-in type: set them as node-level annotations above the SELECT, `@orderBy("c_custkey")`, `@partitionBy("toYYYYMM(o_orderdate)")`, `@tableEngine("ReplacingMergeTree")`. The built-in types declare no annotations, so validate does not check the names; spell them exactly.
 
 ### Nullability
