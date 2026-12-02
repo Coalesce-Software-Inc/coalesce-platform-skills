@@ -68,7 +68,8 @@ without asking. Endpoints (scheduler OpenAPI, tag `PackageRegistry`):
   release, for choosing a version other than the latest. (`private`,
   `unlisted` and `all` return 401 unless your org owns the package.)
 - `GET /api/v1/packageRegistry/all` — the whole registry (~5,400 rows,
-  ~5 MB, including every org's test packages). Search fallback only.
+  ~5 MB, including every org's test packages). Last-resort search fallback
+  only; prefer `coa packages list` (1b).
 
 **1a. You know the Package ID** (the user gave it, or it is in the
 [Marketplace docs](https://docs.coalesce.io/llms-marketplace.txt) — each
@@ -86,12 +87,29 @@ A 404 means the slug is wrong or the package is not in this environment's
 registry (lower environments do not mirror production). Fall back to 1b.
 
 **1b. You only know roughly what the user wants** ("the Cortex package",
-"something for dynamic tables"). Search the full listing, restricted to
-certified Coalesce-published V2 packages for the workspace platform:
+"something for dynamic tables"). Search the Marketplace with `coa packages
+list`, restricted to Coalesce packages for the workspace platform. It lists
+only Marketplace packages (Package ID, name, platform, latest version), so
+there are no test copies to filter out:
 
 ```sh
 PK=snowflake            # platformKind from data.yml, e.g. tdbc-clickhouse
 SEG=${PK#tdbc-}         # Package ID segment: snowflake, clickhouse, ...
+coa --json packages list --profile "$PROFILE" \
+  | jq -r --arg q "cortex" --arg seg "$SEG" '
+      .data.packages[] | select((.packageID|startswith("@coalesce/"+$seg+"/"))
+                   and ((.packageID+" "+.name)|ascii_downcase|contains($q|ascii_downcase)))
+          | [.packageID,.name,.version] | @tsv'
+```
+
+Drop `--json` to read the same list as a table. Then take the Package ID you
+picked to 1a for its registry record and `latestRelease`.
+
+The Marketplace list comes from the public catalog behind the Marketplace docs,
+which can lag a new release. If it has nothing for the platform, fall back to
+the full registry listing, filtered to certified packages:
+
+```sh
 curl -sf -H "Authorization: Bearer $COA_TOKEN" "$COA_DOMAIN/api/v1/packageRegistry/all" \
   | jq -r --arg q "cortex" --arg pk "$PK" --arg seg "$SEG" '
       .[] | select(.platformKind==$pk and .certified==true
@@ -100,8 +118,10 @@ curl -sf -H "Authorization: Bearer $COA_TOKEN" "$COA_DOMAIN/api/v1/packageRegist
           | [.packageID,.name,.latestRelease] | @tsv'
 ```
 
-`coa packages list --profile <p>` prints the same Marketplace listing as a
-table, which is quicker to scan by eye.
+That endpoint returns every org's packages in one response, and in some
+environments one malformed entry makes the whole call fail (HTTP 500, an
+`errorString` naming the bad package). If it fails, say so and ask the user for
+the Package ID instead of retrying.
 
 Loosen the filters only if that returns nothing (the registry also holds
 older two-segment IDs like `@coalesce/cortex` and copies such as `cortex-dev`;
