@@ -34,7 +34,9 @@ Three identifiers, easy to confuse:
    `tdbc-` prefix: a `tdbc-clickhouse` workspace takes `@coalesce/clickhouse/...`
    packages, whose registry `platformKind` is still `tdbc-clickhouse`.
    On ClickHouse, read the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)
-   first: its SQL node types package is not in the Marketplace yet.
+   first. Its SQL node types package is
+   `@coalesce/clickhouse/clickhouse-base-node-types-sql`, published to the
+   production registry only.
 2. `ls packages/` — see what is already declared. Each file is one package,
    named after its alias. If the package is already declared, this is an
    upgrade (see below), not an install.
@@ -106,8 +108,12 @@ Drop `--json` to read the same list as a table. Then take the Package ID you
 picked to 1a for its registry record and `latestRelease`.
 
 The Marketplace list comes from the public catalog behind the Marketplace docs,
-which can lag a new release. If it has nothing for the platform, fall back to
-the full registry listing, filtered to certified packages:
+which can lag a new release. A `coa` older than the catalog can also fail on it
+outright with `The Coalesce marketplace catalog ... was not in the expected
+format` (builds from before TDBC platform support reject the `tdbc-clickhouse`
+entries, for every platform). Tell the user that upgrading `coa` fixes it, and
+carry on. If the list fails or has nothing for the platform, fall back to the
+full registry listing, filtered to certified packages:
 
 ```sh
 curl -sf -H "Authorization: Bearer $COA_TOKEN" "$COA_DOMAIN/api/v1/packageRegistry/all" \

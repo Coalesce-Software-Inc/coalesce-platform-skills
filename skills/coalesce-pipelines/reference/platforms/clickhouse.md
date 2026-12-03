@@ -40,7 +40,7 @@ Write ClickHouse SQL, not Snowflake SQL. Snowflake-only functions pass validate 
 
 ## Node types
 
-ClickHouse has no base node types package. `coa init` writes the built-in types to `nodeTypes/`, and `coa install` printing "No packages to install." is normal; do not run `coa init` to look for a base package.
+`coa init` writes the built-in types below to `nodeTypes/` and declares no package, so `coa install` printing "No packages to install." is normal; do not run `coa init` to look for a base package. The SQL types for history and upserts come from a separate Marketplace package (see "Upserts and history").
 
 | Type (id) | Format | What it does |
 |---|---|---|
@@ -78,20 +78,28 @@ ClickHouse types carry table options the Snowflake types do not:
 
 ## Upserts and history: the ClickHouse SQL node types package
 
-The ClickHouse SQL node types package provides `SQLWork`, `SQLDimension` (SCD1 and SCD2) and `SQLFact`, with merge strategies (`@mergeStrategy("changeTracking" | "lastModified" | "allColumnMatch")`) implemented as ClickHouse INSERTs plus either a clean-up DELETE (MergeTree) or a ReplacingMergeTree. Its README is the reference for every annotation: https://github.com/coalesceio/clickhouse-node-types-sql
+The Marketplace package **ClickHouse Base Node Types - SQL**, Package ID `@coalesce/clickhouse/clickhouse-base-node-types-sql`, provides three V2 types:
 
-**It is not in the Coalesce Marketplace yet.** It will be published there like the other platforms' packages once production supports ClickHouse; until then `coa install` cannot fetch it and coalesce-install-package will not find it. When a task needs history, an upsert, or a MERGE:
+| Type (id) | Use |
+|---|---|
+| `SQLWork` | staging and intermediate tables or views |
+| `SQLDimension` | SCD1 and SCD2 dimensions |
+| `SQLFact` | facts, with or without a business key |
 
-1. Tell the user it needs the ClickHouse SQL node types package, which is not yet published to the Marketplace, and that they should ask Coalesce for it.
-2. Do not build it on a built-in type, do not copy node types into `nodeTypes/` yourself, and do not write MERGE.
-3. If the package is already present (its types are on disk under `nodeTypes/` or `.coa/cache/packages/`), use it as described below.
+Merge strategies (`@mergeStrategy("changeTracking" | "lastModified" | "allColumnMatch")`) are implemented as ClickHouse INSERTs plus either a clean-up DELETE (MergeTree) or a ReplacingMergeTree. The package's Marketplace page is the reference for every annotation: https://docs.coalesce.io/docs/marketplace/package/coalesce_clickhouse_clickhouse-base-node-types-sql
 
-Using the package once it is present:
+When a task needs history, an upsert, or a MERGE:
 
-- Its `SQLDimension` and `SQLFact` require a column `@id("<short id>")` on every column (the coa default of "no column @id" does not apply to these types). `@isSurrogateKey` is a declared annotation here and needs `@notNull` (and `@defaultValue("generateUUIDv4()")` for a UUID key).
+1. Look for the package's types on disk (`.coa/cache/packages/<alias>/nodeTypes/`). If they are missing, install the package with coalesce-install-package (ask first: it adds a file under `packages/`). It is published to the production registry; a lower environment's registry may not have it, and then the install fails with `no package contents available`. Say so rather than working around it.
+2. Do not build history or upserts on a built-in type, do not copy node types into `nodeTypes/` yourself, and do not write MERGE.
+3. Reference the types as `@nodeType("<alias>:::SQLDimension")` (and `:::SQLWork`, `:::SQLFact`), where `<alias>` is the package's `name` in `packages/<alias>.yml`. Read the ids off disk as usual.
+
+Using the package:
+
+- `SQLDimension` and `SQLFact` require a column `@id("<6 hex digits>")` on every column, unique within the node; their "Missing Column IDs" check stops the node otherwise. The coa default of "no column @id" does not apply to these two types. `SQLWork` does not need them. `@isSurrogateKey` is a declared annotation here and needs `@notNull` (and `@defaultValue("generateUUIDv4()")` for a UUID key).
 - SCD2 needs `@isBusinessKey`, `@isChangeTracking` on the tracked columns (or `@lastModifiedTracking(2)`), and `@isSystemVersion`, `@isSystemCurrentFlag`, `@isSystemCreateDate`, `@isSystemUpdateDate @notNull` and `@isSystemEndDate`. Use `DateTime64(6)` for the system dates, not `DateTime`.
 - The package types add `allow_nullable_key = 1` themselves when a table has a sort or partition key. On a MergeTree, `@optimize` runs `OPTIMIZE TABLE ... FINAL` after the load.
-- Before the first deploy, settle with the user: the package parameter `engine` (MergeTree or ReplacingMergeTree; changing it later does not recreate existing tables), the runtime parameter `readWithFinal: true` in every environment when any table is a ReplacingMergeTree, and `joinUseNulls`, set once and the same in every environment. The runtime parameter `querySettings` sets ClickHouse query settings (memory, threads, spill to disk) for every table load; a node's own `@querySettings` is merged with it.
+- Before the first deploy, settle with the user: the package parameter `engine` (MergeTree or ReplacingMergeTree for every Dimension and Fact; changing it later does not recreate existing tables; one node can override it with `@engine`, and `SQLWork` tables are always MergeTree), the runtime parameter `readWithFinal: true` in every environment when any table is a ReplacingMergeTree, and `joinUseNulls`, set once and the same in every environment. The runtime parameter `querySettings` sets ClickHouse query settings (memory, threads, spill to disk) for every table load; a node's own `@querySettings` is merged with it.
 - Views follow only their own node's settings, never runtime parameters: use `@final`, `@joinUseNulls`, and `@querySettings` on the view node.
 - A ReplacingMergeTree keeps replaced rows until a background merge. Readers outside Coalesce need `FINAL` or `SETTINGS final = 1` on their ClickHouse user.
 - `@writeMode("truncateInsert")` on an SCD2 Dimension erases its history on every run. Keys deleted from the source are never expired.

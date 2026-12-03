@@ -13,7 +13,7 @@ A stage node is the first hop out of a Source: it selects the source's columns u
 
 ## 1. Pick the staging node type
 
-Follow "Node types" in coalesce-pipelines: list `nodeTypes/` and `.coa/cache/packages/*/nodeTypes/`, read each `definition.yml`, and find the staging-layer type. Do not assume it is called `Stage`; in the Snowflake, Databricks, and BigQuery base packages it is `Work`, and on ClickHouse (no base package) it is the built-in `sqlStage` (V2) or `Stage` (V1). Then:
+Follow "Node types" in coalesce-pipelines: list `nodeTypes/` and `.coa/cache/packages/*/nodeTypes/`, read each `definition.yml`, and find the staging-layer type. Do not assume it is called `Stage`; in the Snowflake, Databricks, and BigQuery base packages it is `Work`, and on ClickHouse it is `SQLWork` when the ClickHouse SQL package is installed, otherwise the built-in `sqlStage` (V2) or `Stage` (V1). Then:
 
 - **It has `fileVersion: 2`:** write a `.sql` node (step 4). Note the type's `id`.
 - **None on disk:** run `coa install -d <dir>` and look again. If there is still no staging type of either version (for example, install printed "No packages to install."), the base package isn't declared: stop and ask before running `coa init`. On ClickHouse, "No packages to install." is normal and the built-in types are already in `nodeTypes/`.
