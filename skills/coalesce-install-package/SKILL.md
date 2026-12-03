@@ -29,8 +29,14 @@ Three identifiers, easy to confuse:
 ## Step 0 — Orient
 
 1. Confirm the workspace platform: `platformKind` in `data.yml` (absent means
-   `snowflake`). Only install packages whose `platformKind` matches; the
-   platform is also the middle segment of a V2 Package ID.
+   `snowflake`). Only install packages whose `platformKind` matches. The
+   middle segment of a V2 Package ID is the same platform without any
+   `tdbc-` prefix: a `tdbc-clickhouse` workspace takes `@coalesce/clickhouse/...`
+   packages, whose registry `platformKind` is still `tdbc-clickhouse`.
+   On ClickHouse, read the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)
+   first. Its SQL node types package is
+   `@coalesce/clickhouse/clickhouse-base-node-types-sql`, published to the
+   production registry only.
 2. `ls packages/` — see what is already declared. Each file is one package,
    named after its alias. If the package is already declared, this is an
    upgrade (see below), not an install.
@@ -64,7 +70,8 @@ without asking. Endpoints (scheduler OpenAPI, tag `PackageRegistry`):
   release, for choosing a version other than the latest. (`private`,
   `unlisted` and `all` return 401 unless your org owns the package.)
 - `GET /api/v1/packageRegistry/all` — the whole registry (~5,400 rows,
-  ~5 MB, including every org's test packages). Search fallback only.
+  ~5 MB, including every org's test packages). Last-resort search fallback
+  only; prefer `coa packages list` (1b).
 
 **1a. You know the Package ID** (the user gave it, or it is in the
 [Marketplace docs](https://docs.coalesce.io/llms-marketplace.txt) — each
@@ -82,22 +89,54 @@ A 404 means the slug is wrong or the package is not in this environment's
 registry (lower environments do not mirror production). Fall back to 1b.
 
 **1b. You only know roughly what the user wants** ("the Cortex package",
-"something for dynamic tables"). Search the full listing, restricted to
-certified Coalesce-published V2 packages for the workspace platform:
+"something for dynamic tables"). Search the Marketplace with `coa packages
+list`, restricted to Coalesce packages for the workspace platform. It lists
+only Marketplace packages (Package ID, name, platform, latest version), so
+there are no test copies to filter out:
 
 ```sh
-PK=snowflake   # from data.yml
+PK=snowflake            # platformKind from data.yml, e.g. tdbc-clickhouse
+SEG=${PK#tdbc-}         # Package ID segment: snowflake, clickhouse, ...
+coa --json packages list --profile "$PROFILE" \
+  | jq -r --arg q "cortex" --arg seg "$SEG" '
+      .data.packages[] | select((.packageID|startswith("@coalesce/"+$seg+"/"))
+                   and ((.packageID+" "+.name)|ascii_downcase|contains($q|ascii_downcase)))
+          | [.packageID,.name,.version] | @tsv'
+```
+
+Drop `--json` to read the same list as a table. Then take the Package ID you
+picked to 1a for its registry record and `latestRelease`.
+
+The Marketplace list comes from the public catalog behind the Marketplace docs,
+which can lag a new release. A `coa` older than the catalog can also fail on it
+outright with `The Coalesce marketplace catalog ... was not in the expected
+format` (builds from before TDBC platform support reject the `tdbc-clickhouse`
+entries, for every platform). Tell the user that upgrading `coa` fixes it, and
+carry on. If the list fails or has nothing for the platform, fall back to the
+full registry listing, filtered to certified packages:
+
+```sh
 curl -sf -H "Authorization: Bearer $COA_TOKEN" "$COA_DOMAIN/api/v1/packageRegistry/all" \
-  | jq -r --arg q "cortex" --arg pk "$PK" '
+  | jq -r --arg q "cortex" --arg pk "$PK" --arg seg "$SEG" '
       .[] | select(.platformKind==$pk and .certified==true
-                   and (.packageID|startswith("@coalesce/"+$pk+"/"))
+                   and (.packageID|startswith("@coalesce/"+$seg+"/"))
                    and ((.name+" "+.description+" "+(.tags|join(" ")))|ascii_downcase|contains($q|ascii_downcase)))
           | [.packageID,.name,.latestRelease] | @tsv'
 ```
 
+That endpoint returns every org's packages in one response, and in some
+environments one malformed entry makes the whole call fail (HTTP 500, an
+`errorString` naming the bad package). If it fails, say so and ask the user for
+the Package ID instead of retrying.
+
 Loosen the filters only if that returns nothing (the registry also holds
 older two-segment IDs like `@coalesce/cortex` and copies such as `cortex-dev`;
-prefer the certified three-segment ID for the platform). If more than one
+prefer the certified three-segment ID for the platform). If nothing matches
+the platform at all, the package is not published for it in this
+environment's registry (lower environments do not mirror production, and a
+newer platform may have no packages yet). Tell the user what you searched
+for and stop; do not substitute a package for another platform or copy node
+types into the workspace by hand. If more than one
 plausible package matches, show the candidates (Package ID, name, one-line
 description) and let the user pick — do not guess between, say,
 `base-node-types` and `base-node-types-sql`.
