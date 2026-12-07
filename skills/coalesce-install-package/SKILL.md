@@ -35,8 +35,8 @@ Three identifiers, easy to confuse:
    packages, whose registry `platformKind` is still `tdbc-clickhouse`.
    On ClickHouse, read the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)
    first. Its SQL node types package is
-   `@coalesce/clickhouse/clickhouse-base-node-types-sql`, published to the
-   production registry only.
+   `@coalesce/clickhouse/clickhouse-base-node-types-sql`, published to
+   production; it isn't in every lower environment's registry.
 2. `ls packages/` — see what is already declared. Each file is one package,
    named after its alias. If the package is already declared, this is an
    upgrade (see below), not an install.
