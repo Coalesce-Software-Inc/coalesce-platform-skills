@@ -42,7 +42,7 @@ A location name must match everywhere it appears: the node filename prefix, `loc
 
 `{ profile: <name>, locations: { <NAME>: { database, schema } }, parameters: { <name>: <json-value> } }`.
 
-- `locations` is the local mapping `coa create` / `coa run` use. The validate graph scanners need it to resolve refs. A two-level platform (ClickHouse) maps a location by `schema` alone, with no `database` key; the schema is a ClickHouse database.
+- `locations` is the local mapping `coa create` / `coa run` use. The validate graph scanners need it to resolve refs. A two-level platform (ClickHouse) maps a location to one ClickHouse database: `coa init` writes it under `database:` (older builds used `schema:`). See the ClickHouse reference.
 - `profile` is the name of a `~/.coa/config` section, never credentials. Write it with `coa profile use <name> -d <dir>` or `coa init --profile <name>`, clear it with `coa profile unset`; do not hand-write it. `coa profile use` leaves `locations` and `parameters` untouched. Changing the binding repoints every local command in the directory at other credentials, so ask first.
 - `coa doctor --fix` can bootstrap a missing file (ask first).
 
@@ -90,7 +90,7 @@ The serve UI resolves membership as `steps ∩ live-node-ids` and silently drops
 
 ## Node types (nodeTypes/<DisplayName>-<ID>/)
 
-Base node types are not authored here. They ship in the base node types package, declared in `packages/base-node-types.yml` by `coa init` and materialized by `coa install` under `.coa/cache/packages/` (`.coa/cache/packages.json` is the machine cache that tree mirrors). How to find and choose a type is in the coalesce-pipelines skill. `packages/` shows which packages the workspace expects; if you are unsure which the org uses, ask. A platform without a base package (ClickHouse) gets the built-in types written to `nodeTypes/` instead, and `packages/` may not exist.
+Base node types are not authored here. They ship in the base node types package, declared in `packages/base-node-types.yml` by `coa init` and materialized by `coa install` under `.coa/cache/packages/` (`.coa/cache/packages.json` is the machine cache that tree mirrors). How to find and choose a type is in the coalesce-pipelines skill. `packages/` shows which packages the workspace expects; if you are unsure which the org uses, ask. When the registry can't serve the base package (and on ClickHouse with `coa` builds before 7.56), init writes the built-in types to `nodeTypes/` instead, and `packages/` may not exist.
 
 A node type folder holds:
 

@@ -48,18 +48,18 @@ FROM {{ ref("SRC", "CUSTOMER") }} CUSTOMER
 
   ```sql
   @id("3f29c8a1-7b04-4e6d-9c2a-1d5e8f0a6b73")
-  @nodeType("sqlStage")
+  @nodeType("base-node-types:::SQLWork")
 
   SELECT
-      c_custkey AS C_CUSTKEY @notNull,
+      c_custkey AS C_CUSTKEY,
       c_name    AS C_NAME,
       c_address AS C_ADDRESS
   FROM {{ ref("SRC", "customer") }} CUSTOMER
   ```
 
-  A wrong case passes validate and both dry-runs, then fails at run (`Unknown expression identifier`).
+  `base-node-types:::SQLWork` is the staging type when `coa init` declared the ClickHouse SQL package; with only the built-in types it is `sqlStage`. Read it off disk as in step 1. A wrong case passes validate and both dry-runs, then fails at run (`Unknown expression identifier`).
 - `FROM` uses `{{ ref("LOCATION", "NAME") }}` with both arguments.
-- A plain 1:1 stage needs no column annotations. On ClickHouse, a plain column keeps the source's type, but an expression can come out `Nullable`, and older `coa` builds made every V2 column `Nullable`. Check the create dry-run DDL and add `@notNull` to any key column that later nodes will sort or merge on and that comes out Nullable, as with `C_CUSTKEY` above (see the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)).
+- A plain 1:1 stage needs no column annotations. On ClickHouse, a plain column keeps the source's type, but an expression can come out `Nullable`, and older `coa` builds made every V2 column `Nullable`. Check the create dry-run DDL and add `@notNull` to any key column that later nodes will sort or merge on and that comes out Nullable (see the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)).
 
 ## 5. Verify
 
