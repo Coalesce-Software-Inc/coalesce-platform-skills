@@ -16,7 +16,7 @@ A stage node is the first hop out of a Source: it selects the source's columns u
 Follow "Node types" in coalesce-pipelines: list `nodeTypes/` and `.coa/cache/packages/*/nodeTypes/`, read each `definition.yml`, and find the staging-layer type. Do not assume it is called `Stage`; in the Snowflake, Databricks, and BigQuery base packages it is `Work`, and on ClickHouse it is `SQLWork` when the ClickHouse SQL package is installed, otherwise the built-in `sqlStage` (V2) or `Stage` (V1). Then:
 
 - **It has `fileVersion: 2`:** write a `.sql` node (step 4). Note the type's `id`.
-- **None on disk:** run `coa install -d <dir>` and look again. If there is still no staging type of either version (for example, install printed "No packages to install."), the base package isn't declared: stop and ask before running `coa init`. On ClickHouse, "No packages to install." is normal and the built-in types are already in `nodeTypes/`.
+- **None on disk:** run `coa install -d <dir>` and look again. If there is still no staging type of either version (for example, install printed "No packages to install."), the base package isn't declared: stop and ask before running `coa init`. On ClickHouse, "No packages to install." is normal when `coa init` wrote the built-in types to `nodeTypes/` instead of declaring the SQL package.
 - **Only a V1 staging type exists:** write the node as V1 `.yml` using "Authoring a new V1 node" in the [V1 nodes reference](../coalesce-pipelines/reference/v1-nodes.md), then go to step 5. Do not stop, do not upgrade the type, and never point a `.sql` node at it (the columns would be silently empty).
 
 ## 2. Read the source
@@ -59,7 +59,7 @@ FROM {{ ref("SRC", "CUSTOMER") }} CUSTOMER
 
   A wrong case passes validate and both dry-runs, then fails at run (`Unknown expression identifier`).
 - `FROM` uses `{{ ref("LOCATION", "NAME") }}` with both arguments.
-- A plain 1:1 stage needs no column annotations. On ClickHouse, every V2 column is created `Nullable`, so add `@notNull` to NOT NULL key columns that later nodes will sort or merge on, as with `C_CUSTKEY` above (see the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)).
+- A plain 1:1 stage needs no column annotations. On ClickHouse, a plain column keeps the source's type, but an expression can come out `Nullable`, and older `coa` builds made every V2 column `Nullable`. Check the create dry-run DDL and add `@notNull` to any key column that later nodes will sort or merge on and that comes out Nullable, as with `C_CUSTKEY` above (see the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)).
 
 ## 5. Verify
 

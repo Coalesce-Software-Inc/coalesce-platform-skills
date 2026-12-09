@@ -9,15 +9,15 @@ ClickHouse differs from Snowflake at almost every step, and most of the differen
 ## Identity and storage
 
 - `platformKind` is `tdbc-clickhouse`. Package IDs drop the `tdbc-` prefix: a ClickHouse package is `@coalesce/clickhouse/<name>`.
-- ClickHouse has no database/schema split. A location maps to a ClickHouse database, stored in the `schema` field:
-  - `workspace.yml`: `locations: { SRC: { schema: tpch }, TARGET: { schema: ANALYTICS } }`, no `database` key.
+- ClickHouse has no database/schema split. A location maps to one ClickHouse database, but the key it goes in depends on the file:
+  - `workspace.yml`: `coa init` writes `locations: { SRC: { database: tpch }, TARGET: { database: ANALYTICS } }`. Older `coa` builds wrote the same name under `schema:`; keep whichever key the file already uses.
   - `environments/<NAME>.yml` and `coa environments create --mappings`: `{ "database": "", "schema": "<clickhouse database>" }`.
 - **The target database must already exist, and nothing in `coa` tells you when it doesn't.** `coa init` and `coa doctor` pass and `coa sources list` shows the target with `0` tables, whether the database is empty or missing. The first sign is `coa create` failing with `Database <NAME> does not exist`. So before the first `coa create` into a new target, ask the user to confirm the database exists, and if it doesn't, to run `CREATE DATABASE <NAME>` (or have an admin do it). `coa` has no command that runs ad-hoc SQL, so do not try to create it through a node. The same applies to the database an Environment maps to before a deploy.
 
 ## Connection
 
 - A profile has `platformKind=tdbc-clickhouse`, `platformAuthType=user-password` (the only supported type), `platformHost`, `platformPort` (8443 for ClickHouse Cloud), `platformUsername`, `platformPassword`. Create it with the generic flags: `coa profile create <name> --non-interactive --platformKind tdbc-clickhouse --platformAuthType user-password --platformHost <h> --platformPort 8443 --platformUsername <u> --platformPassword <p>`. `--platformKind ClickHouse` and `clickhouse` are rejected, with an error that lists only Snowflake, Databricks and BigQuery.
-- `coa init` takes the same `--platform*` flags plus `--srcSchema` / `--targetSchema` for the location databases.
+- `coa init` takes the same `--platform*` flags plus `--srcDatabase` / `--targetDatabase` for the location databases. Current builds accept `--srcSchema` / `--targetSchema` too, with a warning to use the database flags; older builds take only the schema flags.
 - ClickHouse Cloud services idle out. The first call after a pause can take over a minute while the service wakes, and both `coa` (including `coa init`, `doctor`, `sources`, `create`, `run`) and Coalesce Desktop give up after 30 s with `no response from <host>:8443 within connectTimeoutMs (30000 ms)`. Retry once before treating it as a credentials or network problem. A failed `coa init` writes no credentials, so rerunning it is safe.
 
 ## Names are case-sensitive
@@ -40,7 +40,12 @@ Write ClickHouse SQL, not Snowflake SQL. Snowflake-only functions pass validate 
 
 ## Node types
 
-`coa init` writes the built-in types below to `nodeTypes/` and declares no package, so `coa install` printing "No packages to install." is normal; do not run `coa init` to look for a base package. The SQL types for history and upserts come from a separate Marketplace package (see "Upserts and history").
+What `coa init` sets up depends on the `coa` build:
+
+- Current builds (7.56 and later) declare the ClickHouse SQL node types package as the base package, in `packages/base-node-types.yml` (alias `base-node-types`), so its types are `base-node-types:::SQLWork` and so on. If the registry can't serve it (no token, a registry error, or a registry without the package), init prints a warning and writes the built-in types below to `nodeTypes/` instead.
+- Older builds always write the built-in types and declare no package.
+
+So a workspace may have the package, the built-ins, or both. With only the built-ins, `coa install` printing "No packages to install." is normal; do not rerun `coa init` to look for a base package. The SQL types for history and upserts come from the package (see "Upserts and history").
 
 | Type (id) | Format | What it does |
 |---|---|---|
@@ -70,7 +75,7 @@ ClickHouse types carry table options the Snowflake types do not:
 
 ### Nullability
 
-- Every column of a V2 node is created `Nullable(...)`, even when the source column is NOT NULL. Mark key columns `@notNull`.
+- A V2 column takes its nullability from the SELECT. A plain column keeps the upstream's type (`String`, `UInt32`); an expression is `Nullable(...)` only when it can return NULL, such as `nullIf(...)` or a function that reads a Nullable column. Older `coa` builds created every V2 column `Nullable`. Read the create dry-run DDL rather than assuming, and add `@notNull` to a key column that comes out Nullable.
 - A V1 column is Nullable when `nullable: true`. Copy `nullable` from the upstream column (ClickHouse sources are usually `false`) instead of hard-coding `true`.
 - On the built-in types a Nullable column cannot be in `orderBy` / `partitionBy`: create fails with `Sorting key contains nullable columns, but merge tree setting allow_nullable_key is disabled`. (The package types add `allow_nullable_key = 1` themselves.)
 - `Array` and `Map` columns cannot be Nullable; mark them `@notNull` or every plan reports them as changed.
@@ -90,7 +95,7 @@ Merge strategies (`@mergeStrategy("changeTracking" | "lastModified" | "allColumn
 
 When a task needs history, an upsert, or a MERGE:
 
-1. Look for the package's types on disk (`.coa/cache/packages/<alias>/nodeTypes/`). If they are missing, install the package with coalesce-install-package (ask first: it adds a file under `packages/`). It is published to the production registry; a lower environment's registry may not have it, and then the install fails with `no package contents available`. Say so rather than working around it.
+1. Look for the package's types on disk (`.coa/cache/packages/<alias>/nodeTypes/`). A current `coa init` may already have declared it as `base-node-types`; if a declaration exists but the cache is empty, run `coa install`. If no declaration exists, install the package with coalesce-install-package (ask first: it adds a file under `packages/`). It is published to the production registry; a lower environment's registry may not have it, and then the install fails with `no package contents available`. Say so rather than working around it.
 2. Do not build history or upserts on a built-in type, do not copy node types into `nodeTypes/` yourself, and do not write MERGE.
 3. Reference the types as `@nodeType("<alias>:::SQLDimension")` (and `:::SQLWork`, `:::SQLFact`), where `<alias>` is the package's `name` in `packages/<alias>.yml`. Read the ids off disk as usual.
 

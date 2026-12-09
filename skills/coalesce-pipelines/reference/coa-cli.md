@@ -35,7 +35,7 @@ Case-insensitive, with minimatch globs. Quote the selector and escape inner quot
 
 ## init: bootstrap a workspace (ask first)
 
-`coa init -d <dir>` writes `~/.coa/config` (token, environmentID, warehouse credentials), scaffolds `data.yml`, `locations.yml`, `workspace.yml`, and `.gitignore`, declares the base node types package (on a platform without one, such as ClickHouse, it writes the built-in node types to `nodeTypes/` instead), optionally hydrates packages, and verifies with doctor. Phases already satisfied are skipped silently. Always pass `--non-interactive` plus per-field flags (`--token`, `--environmentID`, `--snowflakeAccount`, …) so it fails fast instead of prompting. `--skip-install`, `--skip-doctor`, and `--force` exist. `--srcDatabase` / `--srcSchema` / `--targetDatabase` / `--targetSchema` set the location mappings it writes to `workspace.yml`.
+`coa init -d <dir>` writes `~/.coa/config` (token, environmentID, warehouse credentials), scaffolds `data.yml`, `locations.yml`, `workspace.yml`, and `.gitignore`, declares the base node types package (when the registry can't serve it, it writes the built-in node types to `nodeTypes/` instead; older builds always did this on ClickHouse), optionally hydrates packages, and verifies with doctor. Phases already satisfied are skipped silently. Always pass `--non-interactive` plus per-field flags (`--token`, `--environmentID`, `--snowflakeAccount`, …) so it fails fast instead of prompting. `--skip-install`, `--skip-doctor`, and `--force` exist. `--srcDatabase` / `--srcSchema` / `--targetDatabase` / `--targetSchema` set the location mappings it writes to `workspace.yml`.
 
 By default init also creates or links a cloud project and records it as `projectID` in `data.yml`. `--project-id <id>` links an existing project; `--no-project` skips the cloud step. Init does not check that the target database or schema exists.
 
@@ -49,7 +49,7 @@ The header line reports both platforms and the profile in force with what select
 
 ## install: hydrate packages
 
-`coa install -d <dir> [--profile <p>]` downloads the packages declared under `packages/` into `.coa/cache/` so `create` and `run` can render their node types. Run it after init and after pulling a repo that uses packages. It only fetches and caches, so it is safe without asking. With nothing declared it prints "No packages to install." Package types appear as a read-only tree at `.coa/cache/packages/<alias>/nodeTypes/<Name>-<id>/`; never edit it.
+`coa install -d <dir> [--profile <p>]` downloads the packages declared under `packages/` into `.coa/cache/` so `create` and `run` can render their node types. Run it after init and after pulling a repo that uses packages. It fetches and caches, and may fill an empty `config.packageVariables` in `packages/<alias>.yml` with the release's default configuration; it is still safe without asking. With nothing declared it prints "No packages to install." Package types appear as a read-only tree at `.coa/cache/packages/<alias>/nodeTypes/<Name>-<id>/`; never edit it.
 
 ## profile: manage `~/.coa/config`
 

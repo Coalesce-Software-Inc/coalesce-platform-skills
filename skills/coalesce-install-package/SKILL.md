@@ -189,7 +189,10 @@ config:
   configuration string (Marketplace "Edit Config"); `entities.nodeTypes` is
   populated by the UI per node type (`defaultStorageLocation`, `isDisabled`).
   Leave both empty on install; edit them only when the user asks for a
-  specific package configuration.
+  specific package configuration. `coa install` may then fill
+  `packageVariables` with the release's default configuration (it prints
+  `applied the release's default package configuration`). That rewrite is
+  expected; keep it.
 
 This is shared workspace config. The user's request to add the package is the
 approval to write it; if you searched (1b) and had to choose, confirm the
