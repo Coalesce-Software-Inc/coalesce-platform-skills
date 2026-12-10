@@ -45,7 +45,7 @@ Without `--profile`, init writes into the profile the workspace already resolves
 
 `coa doctor -d <dir> [--profile <p>]` checks the project files, cloud auth, connection credentials, and live warehouse connectivity (`--json` available). It changes nothing but does call the cloud and warehouse with your token. `--fix` bootstraps a missing `workspace.yml` and updates `.gitignore`; that is a shared-config change, so ask first.
 
-The header line reports both platforms and the profile in force with what selected it: `coa <version> | workspace platform: snowflake | profile platform: snowflake | profile: prod (workspace.yml)`. `Issues found — see above` prints for any warning, including a missing gitignore entry, and doctor exits 0 either way. Read the individual checks.
+The header line reports the profile in force and what selected it: `coa <version> | platform: snowflake | profile: prod (workspace.yml)`. `Issues found — see above` prints for any warning, including a missing gitignore entry, and doctor exits 0 either way. Read the individual checks.
 
 ## install: hydrate packages
 

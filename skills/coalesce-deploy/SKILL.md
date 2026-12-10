@@ -86,8 +86,9 @@ coa environments create --profile <p> --skipConfirm --format json \
 ```
 
 Databricks uses `--accessUrl` instead of `--connectionAccount`. ClickHouse uses
-`--connectionAccount https://<host>:8443/` and `"database": ""` in every
-mapping, with the ClickHouse database as `schema`. The response is
+`--connectionAccount https://<host>:8443/`, and every mapping puts the
+ClickHouse database under `database` with no `schema` (`coa` 7.56 and later;
+see the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md)). The response is
 the same record `get` returns — read `.id` from it and report it. Give every
 storage location in `locations.yml` a mapping and make `--defaultStorageMapping`
 one of them. Create/update never accept warehouse passwords or OAuth tokens;
@@ -137,15 +138,16 @@ mappingDefinitions:             # one entry per name in locations.yml
     schema: PUBLIC
 ```
 
-On ClickHouse each mapping is `database: ""` with the ClickHouse database as
-`schema`.
+On ClickHouse each mapping is the ClickHouse database under `database`, with
+no `schema` key (`coa` 7.56 and later refuse a mapping that sets `schema`).
 
-Coalesce Desktop keeps these files in sync with the cloud: when it opens the
-workspace it writes one file per Environment in the project, named
-`<name>-<id>.yml` with every character other than letters, digits, `_`, and
-`-` removed (`QA CH Env`, id 777, becomes `QACHEnv-777.yml`; `Dev: ClickHouse`,
+Coalesce Desktop keeps these files in sync with the cloud: when the Git
+sidebar's Changes panel opens, and again before a commit, it writes one file
+per non-dev Environment in the project, named `<name>-<id>.yml` with every
+character other than ASCII letters, digits, `_`, and `-` removed (`QA CH Env`, id 777, becomes `QACHEnv-777.yml`; `Dev: ClickHouse`,
 id 12, becomes `DevClickHouse-12.yml`). A file for the same `id` under any
-other name is renamed to that, keeping its contents. Before writing one, look
+other name is renamed to that, keeping its contents. Desktop never deletes a
+file there. Before writing one, look
 in `environments/` for a file whose `id` already matches and edit that; if you
 create one, use Desktop's naming so it does not show up as a rename in git. Files for Environments you are not deploying can appear
 too, and an incomplete one shows as a problem in Desktop.
@@ -162,8 +164,9 @@ too, and an incomplete one shows as a problem in Desktop.
 
 ## Step 3 — Plan
 
-On ClickHouse, first read the "Deploying" and "Rebuilds lose data" sections of
-the [ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md):
+On ClickHouse, first read the "Deploying", "Rebuilds lose data", and
+"Upserts and history" → "Using the package" sections of the
+[ClickHouse reference](../coalesce-pipelines/reference/platforms/clickhouse.md):
 the organization needs the `enableTdbcPlatform` flag, and nodes on the
 ClickHouse SQL node types package need the `engine`, `readWithFinal`, and
 `joinUseNulls` decisions settled before their first deploy.

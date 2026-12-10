@@ -42,13 +42,13 @@ A location name must match everywhere it appears: the node filename prefix, `loc
 
 `{ profile: <name>, locations: { <NAME>: { database, schema } }, parameters: { <name>: <json-value> } }`.
 
-- `locations` is the local mapping `coa create` / `coa run` use. The validate graph scanners need it to resolve refs. A two-level platform (ClickHouse) maps a location to one ClickHouse database: `coa init` writes it under `database:` (older builds used `schema:`). See the ClickHouse reference.
+- `locations` is the local mapping `coa create` / `coa run` use. The validate graph scanners need it to resolve refs. A two-level platform (ClickHouse) maps a location to one ClickHouse database under `database:`, with no `schema` key; `coa` 7.56 and later refuse `schema` there. See the ClickHouse reference.
 - `profile` is the name of a `~/.coa/config` section, never credentials. Write it with `coa profile use <name> -d <dir>` or `coa init --profile <name>`, clear it with `coa profile unset`; do not hand-write it. `coa profile use` leaves `locations` and `parameters` untouched. Changing the binding repoints every local command in the directory at other credentials, so ask first.
 - `coa doctor --fix` can bootstrap a missing file (ask first).
 
 ## environments/<NAME>.yml
 
-`{ name, id, type: "Environment", fileVersion, mappingDefinitions: { <LOC>: { database, schema } } }`. All fields required. On ClickHouse, `database` is `""` and `schema` is the ClickHouse database.
+`{ name, id, type: "Environment", fileVersion, mappingDefinitions: { <LOC>: { database, schema } } }`. All fields required, except that a ClickHouse mapping has only `database` (the ClickHouse database) and no `schema`.
 
 ## Job (jobs/<NAME>.yml)
 

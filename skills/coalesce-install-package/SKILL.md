@@ -116,6 +116,8 @@ carry on. If the list fails or has nothing for the platform, fall back to the
 full registry listing, filtered to certified packages:
 
 ```sh
+PK=snowflake            # platformKind from data.yml, e.g. tdbc-clickhouse
+SEG=${PK#tdbc-}         # Package ID segment: snowflake, clickhouse, ...
 curl -sf -H "Authorization: Bearer $COA_TOKEN" "$COA_DOMAIN/api/v1/packageRegistry/all" \
   | jq -r --arg q "cortex" --arg pk "$PK" --arg seg "$SEG" '
       .[] | select(.platformKind==$pk and .certified==true

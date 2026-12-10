@@ -9,15 +9,20 @@ ClickHouse differs from Snowflake at almost every step, and most of the differen
 ## Identity and storage
 
 - `platformKind` is `tdbc-clickhouse`. Package IDs drop the `tdbc-` prefix: a ClickHouse package is `@coalesce/clickhouse/<name>`.
-- ClickHouse has no database/schema split. A location maps to one ClickHouse database, but the key it goes in depends on the file:
-  - `workspace.yml`: `coa init` writes `locations: { SRC: { database: tpch }, TARGET: { database: ANALYTICS } }`. Older `coa` builds wrote the same name under `schema:`; keep whichever key the file already uses.
-  - `environments/<NAME>.yml` and `coa environments create --mappings`: `{ "database": "", "schema": "<clickhouse database>" }`.
+- ClickHouse has no database/schema split. A location maps to one ClickHouse database, under `database`, with no `schema` key, everywhere a mapping appears:
+  - `workspace.yml`: `locations: { SRC: { database: tpch }, TARGET: { database: ANALYTICS } }`.
+  - `environments/<NAME>.yml`: `mappingDefinitions: { TARGET: { database: ANALYTICS } }`.
+  - `coa environments create --mappings` and `update`: `{ "TARGET": { "database": "ANALYTICS" } }`.
+- This shape starts in `coa` 7.56. From then on, `create`, `run`, `plan`, `deploy` and `refresh` refuse a ClickHouse mapping that still sets `schema` (`tdbc-clickhouse locations use database only, but these set schema: ...`).
+  - `coa doctor` flags the old shape in `workspace.yml` and `environments/*.yml`, and `coa doctor --fix` moves the value to `database` where the right value is clear (ask first: it edits shared config). Where `database` and `schema` hold different values, `--fix` leaves the location alone; ask the user which database it should be.
+  - The cloud Environment's own mappings need the same move, with `coa environments update` (ask first). Nodes already deployed stay where they are.
+  - `coa` 7.55 and older expect the old shape, `database: ""` with the ClickHouse database in `schema`. If `coa --version` is older than 7.56, tell the user to upgrade rather than writing either shape by hand.
 - **The target database must already exist, and nothing in `coa` tells you when it doesn't.** `coa init` and `coa doctor` pass and `coa sources list` shows the target with `0` tables, whether the database is empty or missing. The first sign is `coa create` failing with `Database <NAME> does not exist`. So before the first `coa create` into a new target, ask the user to confirm the database exists, and if it doesn't, to run `CREATE DATABASE <NAME>` (or have an admin do it). `coa` has no command that runs ad-hoc SQL, so do not try to create it through a node. The same applies to the database an Environment maps to before a deploy.
 
 ## Connection
 
 - A profile has `platformKind=tdbc-clickhouse`, `platformAuthType=user-password` (the only supported type), `platformHost`, `platformPort` (8443 for ClickHouse Cloud), `platformUsername`, `platformPassword`. Create it with the generic flags: `coa profile create <name> --non-interactive --platformKind tdbc-clickhouse --platformAuthType user-password --platformHost <h> --platformPort 8443 --platformUsername <u> --platformPassword <p>`. `--platformKind ClickHouse` and `clickhouse` are rejected, with an error that lists only Snowflake, Databricks and BigQuery.
-- `coa init` takes the same `--platform*` flags plus `--srcDatabase` / `--targetDatabase` for the location databases. Current builds accept `--srcSchema` / `--targetSchema` too, with a warning to use the database flags; older builds take only the schema flags.
+- `coa init` takes the same `--platform*` flags plus `--srcDatabase` / `--targetDatabase` for the location databases. It still accepts `--srcSchema` / `--targetSchema` as the database flags, with a warning.
 - ClickHouse Cloud services idle out. The first call after a pause can take over a minute while the service wakes, and both `coa` (including `coa init`, `doctor`, `sources`, `create`, `run`) and Coalesce Desktop give up after 30 s with `no response from <host>:8443 within connectTimeoutMs (30000 ms)`. Retry once before treating it as a credentials or network problem. A failed `coa init` writes no credentials, so rerunning it is safe.
 
 ## Names are case-sensitive
@@ -101,10 +106,11 @@ When a task needs history, an upsert, or a MERGE:
 
 Using the package:
 
-- `SQLDimension` and `SQLFact` require a column `@id("<6 hex digits>")` on every column, unique within the node; their "Missing Column IDs" check stops the node otherwise. The coa default of "no column @id" does not apply to these two types. `SQLWork` does not need them, but without one, renaming a column drops and re-adds it; give `SQLWork` columns a stable 6-hex `@id` too when the table should keep its data across renames. `@isSurrogateKey` is a declared annotation here and needs `@notNull` (and `@defaultValue("generateUUIDv4()")` for a UUID key).
+- `SQLDimension` and `SQLFact` require a column `@id("<6 hex digits>")` on every column, unique within the node; their "Missing Column IDs" check stops the node otherwise. The coa default of "no column @id" does not apply to these two types. `SQLWork` does not need them. `@isSurrogateKey` is a declared annotation here and needs `@notNull` (and `@defaultValue("generateUUIDv4()")` for a UUID key).
 - SCD2 needs `@isBusinessKey`, `@isChangeTracking` on the tracked columns (or `@lastModifiedTracking(2)`), and `@isSystemVersion`, `@isSystemCurrentFlag`, `@isSystemCreateDate`, `@isSystemUpdateDate @notNull` and `@isSystemEndDate`. Use `DateTime64(6)` for the system dates, not `DateTime`.
 - The package types add `allow_nullable_key = 1` themselves when a table has a sort or partition key. On a MergeTree, `@optimize` runs `OPTIMIZE TABLE ... FINAL` after the load.
 - Before the first deploy, settle with the user: the package parameter `engine` (MergeTree or ReplacingMergeTree for every Dimension and Fact; changing it later does not recreate existing tables; one node can override it with `@engine`, and `SQLWork` tables are always MergeTree), the runtime parameter `readWithFinal: true` in every environment when any table is a ReplacingMergeTree, and `joinUseNulls`, set once and the same in every environment. The runtime parameter `querySettings` sets ClickHouse query settings (memory, threads, spill to disk) for every table load; a node's own `@querySettings` is merged with it.
+- Data quality tests are annotations all three types declare. Column tests: `@not_null`, `@uniqueness`, `@empty`, `@accepted_values`, `@rejected_values`, `@min_max`, `@min_value`, `@max_value`, `@freshness`, `@relative_time`; they run after the load and do not stop the run. Node-level: `@tests` (a `querySQL` that returns the failing rows, with `runOrder` Before or After and `continueOnFailure`) and `@disableTests`. Take the parameters from the type's `definition.yml`. `@accepted_values` and `@rejected_values` paste each value into the SQL verbatim, so quote strings inside the argument: `@accepted_values("'A', 'B'")`.
 - Views follow only their own node's settings, never runtime parameters: use `@final`, `@joinUseNulls`, and `@querySettings` on the view node.
 - A ReplacingMergeTree keeps replaced rows until a background merge. Readers outside Coalesce need `FINAL` or `SETTINGS final = 1` on their ClickHouse user.
 - `@writeMode("truncateInsert")` on an SCD2 Dimension erases its history on every run. Keys deleted from the source are never expired.
@@ -118,4 +124,5 @@ Using the package:
 ## Deploying
 
 - Cloud `coa plan` / `deploy` / `refresh` for ClickHouse need the `enableTdbcPlatform` feature flag on the Coalesce organization. Without it, plan fails with `Platform 'tdbc-clickhouse' requires the 'enableTdbcPlatform' feature flag, which is not enabled for this organization`. That is an org setting; tell the user to contact Coalesce.
-- `coa environments create` takes `--connectionAccount https://<host>:8443/` for ClickHouse, and `--mappings` with `"database": ""`.
+- `coa environments create` takes `--connectionAccount https://<host>:8443/` for ClickHouse, and `--mappings` with the ClickHouse database under `database` and no `schema`.
+- A plan that fails with `locations use database only, but these set schema` means a mapping still has the pre-7.56 shape; see "Identity and storage".
