@@ -76,7 +76,10 @@ while [ $i -lt ${#DEFAULTS[@]} ]; do
   for a in ${ARGS+"${ARGS[@]}"}; do [ "$a" = "$flag" ] && override=1; done
   [ "$override" = 0 ] && CMD+=("$flag" "$value")
 done
-CMD+=(--scaffold --no-publish --keep-temp --trust-plugin --allow-tools "${ALLOW[@]}")
+CMD+=(--scaffold --no-publish --keep-temp)
+# Older CLIs need --trust-plugin to run a local plugin; newer ones dropped the flag and reject it.
+claude plugin eval --help 2>/dev/null | grep -q -- '--trust-plugin' && CMD+=(--trust-plugin)
+CMD+=(--allow-tools "${ALLOW[@]}")
 [ ${#ARGS[@]} -gt 0 ] && CMD+=("${ARGS[@]}")
 
 if [ "$PRINT_ONLY" = 1 ]; then printf '%q ' "${CMD[@]}"; echo; exit 0; fi
