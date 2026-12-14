@@ -45,12 +45,18 @@ Write ClickHouse SQL, not Snowflake SQL. Snowflake-only functions pass validate 
 
 ## Node types
 
-What `coa init` sets up depends on the `coa` build:
+Which transformation types a workspace has depends on the `coa` build that ran `coa init`, so read `packages/` and `nodeTypes/` rather than assuming:
 
-- Current builds (7.56 and later) declare the ClickHouse SQL node types package as the base package, in `packages/base-node-types.yml` (alias `base-node-types`), so its types are `base-node-types:::SQLWork` and so on. If the registry can't serve it (no token, a registry error, or a registry without the package), init prints a warning and writes the built-in types below to `nodeTypes/` instead.
-- Older builds always write the built-in types and declare no package.
+- Current builds (7.57 and later) declare the ClickHouse SQL node types package as the base package, in `packages/base-node-types.yml` (alias `base-node-types`), so its types are `base-node-types:::SQLWork` and so on. If init can't declare it (no token, a registry error, a registry without the package, or a wrong `--base-package`), it warns `... tdbc-clickhouse has no built-in transformation node types, so none were written` and writes nothing: the workspace has only Source.
+- Older builds wrote the built-in types below to `nodeTypes/`: 7.56 when it couldn't declare the package, and builds before 7.56 always, with no package declared. Those workspaces keep the built-ins, unless a user has deleted some.
 
-So a workspace may have the package, the built-ins, or both. With only the built-ins, `coa install` printing "No packages to install." is normal; do not rerun `coa init` to look for a base package. The SQL types for history and upserts come from the package (see "Upserts and history").
+So a workspace may have the package, the built-ins, both, or only Source:
+
+- **Package declared:** use its types. If `.coa/cache/packages/` is empty, run `coa install`.
+- **Built-ins in `nodeTypes/`, no package:** `coa install` printing "No packages to install." is normal; do not rerun `coa init` to look for a base package. History and upserts still need the package (see "Upserts and history").
+- **Only Source:** there is no transformation type to build on, and a node written anyway fails `coa validate` with `missingNodeType`. Do not author the node, and do not write or copy node types into `nodeTypes/`. Tell the user the ClickHouse SQL node types package is required, and offer to declare it: run `coa init` again with a Coalesce token in the profile, or install it with coalesce-install-package. Ask first either way.
+
+The built-in types, where an older workspace has them:
 
 | Type (id) | Format | What it does |
 |---|---|---|
@@ -75,7 +81,7 @@ ClickHouse types carry table options the Snowflake types do not:
 | `partitionBy` | none | the partition expression |
 
 - V1: set them in `operation.config` along with the type's other defaults.
-- The built-in V2 types (`sqlStage`, `sqlView`) list these under a `config` block and declare no `annotations:`. That is how `coa init` writes them, unlike other V2 types; leave the type file as it is.
+- The built-in V2 types (`sqlStage`, `sqlView`) list these under a `config` block and declare no `annotations:`. That is how older `coa` builds wrote them, unlike other V2 types; leave the type file as it is.
 - V2 on a built-in type: set them as node-level annotations above the SELECT, `@orderBy("c_custkey")`, `@partitionBy("toYYYYMM(o_orderdate)")`, `@tableEngine("ReplacingMergeTree")`. The built-in types declare no annotations, so validate does not check the names; spell them exactly.
 
 ### Nullability
@@ -100,7 +106,7 @@ Merge strategies (`@mergeStrategy("changeTracking" | "lastModified" | "allColumn
 
 When a task needs history, an upsert, or a MERGE:
 
-1. Look for the package's types on disk (`.coa/cache/packages/<alias>/nodeTypes/`). A current `coa init` may already have declared it as `base-node-types`; if a declaration exists but the cache is empty, run `coa install`. If no declaration exists, install the package with coalesce-install-package (ask first: it adds a file under `packages/`). It is published to the production registry; a lower environment's registry may not have it, and then the install fails with `no package contents available`. Say so rather than working around it.
+1. Look for the package's types on disk (`.coa/cache/packages/<alias>/nodeTypes/`). A current `coa init` may already have declared it as `base-node-types`; if a declaration exists but the cache is empty, run `coa install`. If no declaration exists, install the package with coalesce-install-package (ask first: it adds a file under `packages/`). This is also the fix for a workspace that has only Source (see "Node types"). It is published to the production registry; a lower environment's registry may not have it, and then the install fails with `no package contents available`. Say so rather than working around it.
 2. Do not build history or upserts on a built-in type, do not copy node types into `nodeTypes/` yourself, and do not write MERGE.
 3. Reference the types as `@nodeType("<alias>:::SQLDimension")` (and `:::SQLWork`, `:::SQLFact`), where `<alias>` is the package's `name` in `packages/<alias>.yml`. Read the ids off disk as usual.
 
