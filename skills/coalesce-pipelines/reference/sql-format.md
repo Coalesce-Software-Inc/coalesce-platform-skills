@@ -36,7 +36,7 @@ The node follows its type. A `.sql` node sets options with the node-level annota
 
 If the option you need is not declared by the type, say so and ask. Do not add a `config:` block to the type to get it.
 
-The exception is the built-in V2 types `coa init` writes for ClickHouse (`sqlStage`, `sqlView`). `coa` ships them with a `config` block and no `annotations:`. Leave them as written, and set the options their `config` lists (`tableEngine`, `orderBy`, `partitionBy`, …) as node-level annotations of the same name, such as `@orderBy("c_custkey")`. See the [ClickHouse reference](platforms/clickhouse.md).
+The exception is the built-in V2 types older `coa` builds wrote for ClickHouse (`sqlStage`, `sqlView`), where a workspace still has them. They carry a `config` block and no `annotations:`. Leave them as written, and set the options their `config` lists (`tableEngine`, `orderBy`, `partitionBy`, …) as node-level annotations of the same name, such as `@orderBy("c_custkey")`. See the [ClickHouse reference](platforms/clickhouse.md).
 
 ## References
 
