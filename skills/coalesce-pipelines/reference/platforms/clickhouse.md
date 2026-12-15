@@ -54,7 +54,7 @@ So a workspace may have the package, the built-ins, both, or only Source:
 
 - **Package declared:** use its types. If `.coa/cache/packages/` is empty, run `coa install`.
 - **Built-ins in `nodeTypes/`, no package:** `coa install` printing "No packages to install." is normal; do not rerun `coa init` to look for a base package. History and upserts still need the package (see "Upserts and history").
-- **Only Source:** there is no transformation type to build on, and a node written anyway fails `coa validate` with `missingNodeType`. Do not author the node, and do not write or copy node types into `nodeTypes/`. Tell the user the ClickHouse SQL node types package is required, and offer to declare it: run `coa init` again with a Coalesce token in the profile, or install it with coalesce-install-package. Ask first either way.
+- **Only Source:** there is no transformation type to build on, and a node written anyway fails `coa validate` with `missingNodeType`. Do not author the node, and do not write or copy node types into `nodeTypes/`. Tell the user the ClickHouse SQL node types package is required, and offer to declare it: run `coa init` again with a Coalesce token in the profile, or install it with coalesce-install-package. Ask first either way. In Coalesce Desktop, the user can add it from **Build Settings › Packages**.
 
 The built-in types, where an older workspace has them:
 

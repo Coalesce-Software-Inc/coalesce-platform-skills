@@ -90,7 +90,7 @@ The serve UI resolves membership as `steps ∩ live-node-ids` and silently drops
 
 ## Node types (nodeTypes/<DisplayName>-<ID>/)
 
-Base node types are not authored here. They ship in the base node types package, declared in `packages/base-node-types.yml` by `coa init` and materialized by `coa install` under `.coa/cache/packages/` (`.coa/cache/packages.json` is the machine cache that tree mirrors). How to find and choose a type is in the coalesce-pipelines skill. `packages/` shows which packages the workspace expects; if you are unsure which the org uses, ask. When the registry can't serve the base package (and on ClickHouse with `coa` builds before 7.56), init writes the built-in types to `nodeTypes/` instead, and `packages/` may not exist. On a `tdbc-*` platform from 7.57, init writes nothing in that case, and `nodeTypes/` holds only Source.
+Base node types are not authored here. They ship in the base node types package, declared in `packages/base-node-types.yml` by `coa init` and materialized by `coa install` under `.coa/cache/packages/` (`.coa/cache/packages.json` is the machine cache that tree mirrors). How to find and choose a type is in the coalesce-pipelines skill. `packages/` shows which packages the workspace expects; if you are unsure which the org uses, ask. When the registry can't serve the base package (and on ClickHouse with `coa` builds before 7.56), init writes the built-in types to `nodeTypes/` instead, and `packages/` may not exist. On a `tdbc-*` platform from 7.57, init writes nothing in that case, so the workspace has no node types on disk (no `nodeTypes/` folder).
 
 A node type folder holds:
 
