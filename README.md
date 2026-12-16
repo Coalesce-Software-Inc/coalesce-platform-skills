@@ -41,6 +41,10 @@ enforced by whatever harness runs the agent, using its own permission model.
   existing test format).
 - `templates/workspace-CLAUDE.md` — the small per-workspace instruction file
   (see below).
+- `examples/` — opinionated guide, starter prompt, and forkable workflow
+  examples (`verifiable-goal`, `catalog-grounded-request`,
+  `jira-story-refinement`) for framing work for agents. Not installed by the
+  plugin; copy and adapt to your team's tools and conventions.
 
 ## Installation
 
